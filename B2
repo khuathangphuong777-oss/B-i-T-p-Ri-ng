@@ -1,1 +1,150 @@
+<?php
 
+$students = [
+    ["name" => "Nguyễn Anh Tuấn",  "class" => "CNTTA", "a11" => 8.5, "a12" => 9.0, "a2" => 8.0],
+    ["name" => "Phạm Thế Toàn",  "class" => "CNTTA", "a11" => 7.0, "a12" => 6.5, "a2" => 7.5],
+    ["name" => "Tống Phú Lực",  "class" => "CNTTB", "a11" => 5.0, "a12" => 6.0, "a2" => 5.5],
+    ["name" => "Nguyễn Việt Hùng",  "class" => "CNTTB", "a11" => 9.0, "a12" => 8.0, "a2" => 9.5],
+    ["name" => "Thùy Con",   "class" => "CNTTA", "a11" => 4.0, "a12" => 5.0, "a2" => 3.5],
+];
+
+
+function tinhDiemTongKet($a11, $a12, $a2)
+{
+    return round($a11 * 0.3 + $a12 * 0.3 + $a2 * 0.4, 2);
+}
+
+function phanLoai($diem)
+{
+    if ($diem >= 8) {
+        return "Giỏi";
+    } elseif ($diem >= 6.5) {
+        return "Khá";
+    } elseif ($diem >= 5) {
+        return "Trung bình";
+    }
+    return "Chưa đạt"; 
+}
+
+
+function e($s)
+{
+    return htmlspecialchars($s, ENT_QUOTES, "UTF-8");
+}
+
+
+$cotDiem = ["a11" => "Điểm A11", "a12" => "Điểm A12", "a2" => "Điểm A2"];
+$input   = ["name" => "", "class" => "", "a11" => "", "a12" => "", "a2" => ""];
+$errors  = [];
+$result  = null;
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    foreach ($input as $key => $value) {
+        $raw = $_POST[$key] ?? "";
+        $input[$key] = is_string($raw) ? trim($raw) : "";
+    }
+
+    
+    if ($input["name"] === "") {
+        $errors["name"] = "Vui lòng nhập họ tên.";
+    } elseif (!preg_match('/^[\p{L}\p{M} ]{2,50}$/u', $input["name"])) {
+        $errors["name"] = "Họ tên dài 2-50 ký tự, chỉ gồm chữ cái và khoảng trắng.";
+    }
+
+    // Lớp: chữ, số, dấu cách, . _ -
+    if ($input["class"] === "") {
+        $errors["class"] = "Vui lòng nhập lớp.";
+    } elseif (!preg_match('/^[\p{L}\p{M}\p{N} ._-]{2,20}$/u', $input["class"])) {
+        $errors["class"] = "Lớp dài 2-20 ký tự, không chứa ký tự đặc biệt.";
+    }
+
+    
+    foreach ($cotDiem as $key => $label) {
+        $diem = str_replace(",", ".", $input[$key]); // cho phép gõ 7,5
+        if ($diem === "") {
+            $errors[$key] = "Vui lòng nhập $label.";
+        } elseif (!is_numeric($diem)) {
+            $errors[$key] = "$label phải là số.";
+        } elseif ($diem < 0 || $diem > 10) {
+            $errors[$key] = "$label phải từ 0 đến 10.";
+        } else {
+            $input[$key] = $diem;
+        }
+    }
+
+
+    if (empty($errors)) {
+        $tongKet = tinhDiemTongKet((float)$input["a11"], (float)$input["a12"], (float)$input["a2"]);
+        $result = [
+            "name"    => $input["name"],
+            "tongKet" => $tongKet,
+            "loai"    => phanLoai($tongKet),
+        ];
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý điểm sinh viên</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 12px; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #999; padding: 8px; text-align: center; }
+        th { background: #eee; }
+        label { display: block; margin-top: 10px; }
+        input { padding: 6px; width: 260px; }
+        button { margin-top: 12px; padding: 8px 20px; }
+        .error { color: #c00; font-size: 14px; }
+        .result { margin-top: 16px; padding: 12px; background: #e8f6e8; }
+    </style>
+</head>
+<body>
+    <center>
+    <h2>Danh sách sinh viên</h2></center>
+    <table>
+        <tr>
+            <th>Tên</th><th>Lớp</th><th>A11 (30%)</th><th>A12 (30%)</th>
+            <th>A2 (40%)</th><th>Tổng kết</th><th>Phân loại</th>
+        </tr>
+        <?php foreach ($students as $sv): ?>
+            <?php $tk = tinhDiemTongKet($sv["a11"], $sv["a12"], $sv["a2"]); ?>
+            <tr>
+                <td><?= e($sv["name"]) ?></td>
+                <td><?= e($sv["class"]) ?></td>
+                <td><?= $sv["a11"] ?></td>
+                <td><?= $sv["a12"] ?></td>
+                <td><?= $sv["a2"] ?></td>
+                <td><?= $tk ?></td>
+                <td><?= phanLoai($tk) ?></td>
+            </tr>
+        <?php endforeach; ?>
+    </table>
+
+   <center> <h2>Nhập thông tin sinh viên</h2></center>
+    <form method="post" action="">
+        <?php
+        $fields = ["name" => "Họ tên", "class" => "Lớp"] + $cotDiem;
+        foreach ($fields as $key => $label):
+        ?>
+            <label for="<?= $key ?>"><?= $label ?></label>
+            <input type="text" id="<?= $key ?>" name="<?= $key ?>" value="<?= e($input[$key]) ?>">
+            <?php if (isset($errors[$key])): ?>
+                <div class="error"><?= e($errors[$key]) ?></div>
+            <?php endif; ?>
+        <?php endforeach; ?>
+        <br>
+        <button type="submit">Tính điểm</button>
+    </form>
+
+    <?php if ($result): ?>
+        <div class="result">
+            <p><b>Tên:</b> <?= e($result["name"]) ?></p>
+            <p><b>Điểm tổng kết:</b> <?= $result["tongKet"] ?></p>
+            <p><b>Phân loại:</b> <?= $result["loai"] ?></p>
+        </div>
+    <?php endif; ?>
+</body>
+</html>
